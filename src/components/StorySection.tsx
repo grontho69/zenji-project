@@ -22,7 +22,7 @@ export function StorySection() {
     <section 
       id="our-story" 
       ref={sectionRef} 
-      className="w-full py-24 sm:py-36 bg-obsidian relative border-b border-border overflow-hidden"
+      className="w-full py-24 sm:py-36 bg-obsidian relative border-b border-border overflow-hidden scroll-mt-20"
     >
       {/* Background Cyber Grid */}
       <div className="absolute inset-0 cyber-grid-bg opacity-30 pointer-events-none" />

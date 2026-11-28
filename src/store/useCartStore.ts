@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { Product, ProductSize } from '@/data/products';
+import { PRODUCTS, Product, ProductSize } from '@/data/products';
 
 export interface CartItem {
   product: Product;
@@ -111,6 +111,18 @@ export const useCartStore = create<CartStore>()(
         removeItem: () => {},
       })),
       partialize: (state) => ({ items: state.items }), // Persist cart items only, not open drawer state
+      // Re-attach the CURRENT catalog entry to each saved line so price / stock /
+      // sizes can't go stale in localStorage, and drop items that no longer exist.
+      merge: (persisted, current) => {
+        const saved = (persisted as { items?: CartItem[] } | undefined)?.items ?? [];
+        const items = saved.flatMap((it) => {
+          const fresh = PRODUCTS.find((p) => p.id === it?.product?.id);
+          if (!fresh || !fresh.inStock || !fresh.sizes.includes(it.selectedSize)) return [];
+          const quantity = Math.min(Math.max(1, Math.floor(it.quantity) || 1), fresh.stockCount);
+          return [{ product: fresh, selectedSize: it.selectedSize, quantity }];
+        });
+        return { ...current, items };
+      },
     }
   )
 );

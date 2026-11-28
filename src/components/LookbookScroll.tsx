@@ -24,66 +24,28 @@ export function LookbookScroll({ onQuickView }: LookbookScrollProps) {
   const x = useTransform(scrollYProgress, [0, 1], ['1%', '-65%']);
   const progressBar = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
 
-  // Curated lookbook editorial collection from our products dataset
+  // Curated lookbook editorial collection (looked up by id, not array position)
+  const pick = (id: string) => PRODUCTS.find((p) => p.id === id) ?? PRODUCTS[0];
   const lookbookItems = [
-    {
-      product: PRODUCTS[0], // NEO-TOKYO CYBER HOODIE
-      specimenCode: 'SPEC_ZEN-HD01',
-      edition: 'RUN_001',
-      modelTag: 'SUBJECT: NEO-RONIN 01',
-      editorialImage: PRODUCTS[0].images[0],
-      location: 'SECTOR 4 // SHIBUYA OVERPASS',
-    },
-    {
-      product: PRODUCTS[1], // KAIJU UNIT-01 BOXY HEAVY TEE
-      specimenCode: 'SPEC_ZEN-TS01',
-      edition: 'RUN_002',
-      modelTag: 'SUBJECT: BIOMECH UNIT',
-      editorialImage: PRODUCTS[1].images[0],
-      location: 'SECTOR 9 // INDUSTRIAL CORE',
-    },
-    {
-      product: PRODUCTS[2], // SHINOBI-OPS CARGO PANTS
-      specimenCode: 'SPEC_ZEN-CG01',
-      edition: 'RUN_003',
-      modelTag: 'SUBJECT: COVERT INFILTRATOR',
-      editorialImage: PRODUCTS[2].images[0],
-      location: 'SECTOR 11 // SUBTERRANEAN DEPOT',
-    },
-    {
-      product: PRODUCTS[3], // MECHA-SYNTH JACQUARD KNIT SWEATER
-      specimenCode: 'SPEC_ZEN-SW01',
-      edition: 'RUN_004',
-      modelTag: 'SUBJECT: NEURAL ARCHITECT',
-      editorialImage: PRODUCTS[3].images[0],
-      location: 'SECTOR 2 // AKIHABARA GRID',
-    },
-    {
-      product: PRODUCTS[4], // GHOST PROTOCOL HOODIE
-      specimenCode: 'SPEC_ZEN-HD02',
-      edition: 'RUN_005',
-      modelTag: 'SUBJECT: ROGUE SYNTH',
-      editorialImage: PRODUCTS[4].images[0],
-      location: 'SECTOR 7 // MATRIX OUTPOST',
-    },
-    {
-      product: PRODUCTS[5], // NEURAL WIRE ACID-WASH TEE
-      specimenCode: 'SPEC_ZEN-TS02',
-      edition: 'RUN_006',
-      modelTag: 'SUBJECT: WIRE WEAVER',
-      editorialImage: PRODUCTS[5].images[0],
-      location: 'SECTOR 1 // ROOFTOP RELAY',
-    },
-  ];
+    { id: 'neo-tokyo-cyber-hoodie', specimenCode: 'SPEC_ZEN-HD01', edition: 'RUN_001', modelTag: 'SUBJECT: NEO-RONIN 01', location: 'SECTOR 4 // SHIBUYA OVERPASS' },
+    { id: 'demon-blood-tee', specimenCode: 'SPEC_ZEN-TS01', edition: 'RUN_002', modelTag: 'SUBJECT: BIOMECH UNIT', location: 'SECTOR 9 // INDUSTRIAL CORE' },
+    { id: 'shinobi-tactical-cargos', specimenCode: 'SPEC_ZEN-CG01', edition: 'RUN_003', modelTag: 'SUBJECT: COVERT INFILTRATOR', location: 'SECTOR 11 // SUBTERRANEAN DEPOT' },
+    { id: 'mecha-jacquard-knit', specimenCode: 'SPEC_ZEN-SW01', edition: 'RUN_004', modelTag: 'SUBJECT: NEURAL ARCHITECT', location: 'SECTOR 2 // AKIHABARA GRID' },
+    { id: 'blue-flame-tee', specimenCode: 'SPEC_ZEN-TS02', edition: 'RUN_005', modelTag: 'SUBJECT: ROGUE SYNTH', location: 'SECTOR 7 // MATRIX OUTPOST' },
+    { id: 'domain-expansion-tee', specimenCode: 'SPEC_ZEN-TS03', edition: 'RUN_006', modelTag: 'SUBJECT: WIRE WEAVER', location: 'SECTOR 1 // ROOFTOP RELAY' },
+  ].map((it) => {
+    const product = pick(it.id);
+    return { ...it, product, editorialImage: product.images[0] };
+  });
 
   return (
     <section 
       id="lookbook" 
       ref={targetRef} 
-      className="relative h-[300vh] bg-obsidian border-b border-border"
+      className="relative h-[300vh] bg-obsidian border-b border-border scroll-mt-20"
     >
       {/* Sticky Fullscreen Pinned Viewport */}
-      <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col justify-between py-8 md:py-12 bg-obsidian">
+      <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col justify-between pt-20 pb-8 md:pt-24 md:pb-12 bg-obsidian">
         
         {/* Background Cyber Grid */}
         <div className="absolute inset-0 cyber-grid-bg opacity-20 pointer-events-none" />

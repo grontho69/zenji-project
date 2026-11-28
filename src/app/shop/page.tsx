@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { Marquee } from '@/components/Marquee';
 import { ProductCard } from '@/components/ProductCard';
@@ -30,8 +30,14 @@ export default function ShopPage() {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [activeQuickViewProduct, setActiveQuickViewProduct] = useState<Product | null>(null);
 
-  // Categories list
-  const categoryFilters = [
+  // Support deep links like /shop?category=tees
+  useEffect(() => {
+    const cat = new URLSearchParams(window.location.search).get('category');
+    if (cat) setSelectedCategory(cat);
+  }, []);
+
+  // Categories list (empty ones, e.g. Accessories, are hidden instead of showing a dead filter)
+  const allCategoryFilters = [
     { id: 'all', label: 'All Artifacts', count: PRODUCTS.length },
     { id: 'hoodies', label: 'Hoodies', count: PRODUCTS.filter(p => p.category === 'hoodies').length },
     { id: 'tees', label: 'Tees', count: PRODUCTS.filter(p => p.category === 'tees').length },
@@ -39,6 +45,7 @@ export default function ShopPage() {
     { id: 'sweaters', label: 'Knitwear', count: PRODUCTS.filter(p => p.category === 'sweaters').length },
     { id: 'accessories', label: 'Accessories', count: PRODUCTS.filter(p => p.category === 'accessories').length },
   ];
+  const categoryFilters = allCategoryFilters.filter((c) => c.id === 'all' || c.count > 0);
 
   // Fit filters
   const fitFilters: { id: FitOption; label: string }[] = [

@@ -1,26 +1,53 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Check, ShoppingBag, ShieldCheck, Flame, Layers, Sparkles } from 'lucide-react';
 import { Product, ProductSize } from '@/data/products';
 import { useCartStore } from '@/store/useCartStore';
 import { formatPrice } from '@/lib/utils';
+import { discountPercent } from '@/lib/pricing';
+import { useLiveProduct } from '@/store/useStockStore';
 
 interface ProductModalProps {
   product: Product | null;
   onClose: () => void;
 }
 
-export function ProductModal({ product, onClose }: ProductModalProps) {
+export function ProductModal({ product: baseProduct, onClose }: ProductModalProps) {
+  const product = useLiveProduct(baseProduct);
   const [selectedSize, setSelectedSize] = useState<ProductSize>('M');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
 
   const { addItem, openCart } = useCartStore();
 
+  // Reset selection whenever a different product is opened (state used to leak between products)
+  const productId = baseProduct?.id;
+  useEffect(() => {
+    if (baseProduct) {
+      setSelectedSize(baseProduct.sizes[0] ?? 'M');
+      setActiveImageIdx(0);
+      setIsAdded(false);
+    }
+  }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ESC closes the modal and the page doesn't scroll behind it
+  useEffect(() => {
+    if (!productId) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [productId, onClose]);
+
   if (!product) return null;
 
   const handleAddToCart = () => {
+    if (!product.inStock) return;
     addItem(product, selectedSize);
     openCart();
     setIsAdded(true);
@@ -28,7 +55,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-6 lg:p-8">
+    <div data-lenis-prevent className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-6 lg:p-8">
       {/* Backdrop */}
       <div 
         onClick={onClose}
@@ -43,7 +70,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
           <div className="flex items-center gap-2 text-cyber-muted">
             <span className="text-crimson font-bold">ARTIFACT ID:</span>
             <span>{product.id.toUpperCase()}</span>
-            <span>//</span>
+            <span>{'//'}</span>
             <span>{product.dropNumber}</span>
           </div>
 
@@ -112,9 +139,9 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                   <span className="font-mono text-xl font-bold text-cyber-white">
                     {formatPrice(product.price)}
                   </span>
-                  {product.originalPrice && (
+                  {discountPercent(product.price, product.originalPrice) > 0 && (
                     <span className="font-mono text-sm text-cyber-muted line-through">
-                      {formatPrice(product.originalPrice)}
+                      {formatPrice(product.originalPrice ?? 0)}
                     </span>
                   )}
                   <span className="text-[10px] font-mono px-2 py-0.5 border border-border text-cyber-gray">
@@ -179,9 +206,12 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
             <div className="space-y-3 pt-4 border-t border-border">
               <button
                 onClick={handleAddToCart}
-                className="w-full py-3.5 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs font-bold tracking-wider flex items-center justify-center gap-2 shadow-neon-crimson transition-all"
+                disabled={!product.inStock}
+                className="w-full py-3.5 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs font-bold tracking-wider flex items-center justify-center gap-2 shadow-neon-crimson transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isAdded ? (
+                {!product.inStock ? (
+                  <span>SOLD OUT</span>
+                ) : isAdded ? (
                   <>
                     <Check className="w-4 h-4" />
                     <span>SECURED IN BAG</span>
@@ -199,7 +229,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                   <ShieldCheck className="w-3 h-3 text-gold" />
                   AUTHENTIC DISPATCH
                 </span>
-                <span>//</span>
+                <span>{'//'}</span>
                 <span>SHIPS WITHIN 24 HOURS</span>
               </div>
             </div>

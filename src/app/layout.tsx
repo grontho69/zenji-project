@@ -5,6 +5,8 @@ import { MobileBottomBar } from "@/components/MobileBottomBar";
 import { PageTransition } from "@/components/PageTransition";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { CustomCursor } from "@/components/CustomCursor";
+import { ChatWidget } from "@/components/ChatWidget";
+import { StockSync } from "@/components/StockSync";
 
 export const viewport: Viewport = {
   themeColor: "#0A0A0C",
@@ -57,7 +59,7 @@ export const metadata: Metadata = {
     creator: "@zenji_shop",
   },
   icons: {
-    icon: "/favicon.ico",
+    icon: "/images/zenji-icon.png",
   },
 };
 
@@ -83,6 +85,10 @@ export default function RootLayout({
 
           {/* Mobile Bottom Bar */}
           <MobileBottomBar />
+
+          {/* AI support assistant (answers from the store database) */}
+          <ChatWidget />
+          <StockSync />
         </SmoothScroll>
       </body>
     </html>

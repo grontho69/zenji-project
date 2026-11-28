@@ -85,11 +85,11 @@ export function Footer() {
               COLLECTION // コレクション
             </h5>
             <ul className="space-y-2 text-xs font-mono text-cyber-gray">
-              <li><a href="#catalog" className="hover:text-crimson transition-colors">DEMON BLOOD TEE</a></li>
-              <li><a href="#catalog" className="hover:text-crimson transition-colors">BLUE FLAME TEE</a></li>
-              <li><a href="#catalog" className="hover:text-crimson transition-colors">DOMAIN EXPANSION TEE</a></li>
-              <li><a href="#catalog" className="hover:text-crimson transition-colors">WARRIOR SPIRIT TEE</a></li>
-              <li><a href="#catalog" className="hover:text-crimson transition-colors">NEO-TOKYO HOODIE</a></li>
+              <li><a href="/product/demon-blood-tee" className="hover:text-crimson transition-colors">DEMON BLOOD TEE</a></li>
+              <li><a href="/product/blue-flame-tee" className="hover:text-crimson transition-colors">BLUE FLAME TEE</a></li>
+              <li><a href="/product/domain-expansion-tee" className="hover:text-crimson transition-colors">DOMAIN EXPANSION TEE</a></li>
+              <li><a href="/product/warrior-spirit-tee" className="hover:text-crimson transition-colors">WARRIOR SPIRIT TEE</a></li>
+              <li><a href="/product/neo-tokyo-cyber-hoodie" className="hover:text-crimson transition-colors">NEO-TOKYO HOODIE</a></li>
             </ul>
           </div>
 
@@ -99,8 +99,8 @@ export function Footer() {
               EXPLORE // ガイド
             </h5>
             <ul className="space-y-2 text-xs font-mono text-cyber-gray">
-              <li><a href="#lookbook" className="hover:text-cyber-white transition-colors">LOOKBOOK</a></li>
-              <li><a href="#our-story" className="hover:text-cyber-white transition-colors">OUR STORY</a></li>
+              <li><a href="/#lookbook" className="hover:text-cyber-white transition-colors">LOOKBOOK</a></li>
+              <li><a href="/#our-story" className="hover:text-cyber-white transition-colors">OUR STORY</a></li>
               <li><span className="hover:text-cyber-white cursor-pointer transition-colors">SIZE SPEC MATRIX</span></li>
               <li><span className="hover:text-cyber-white cursor-pointer transition-colors">GARMENT CARE LAB</span></li>
               <li><span className="hover:text-cyber-white cursor-pointer transition-colors">WORLDWIDE SHIPPING</span></li>

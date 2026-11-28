@@ -7,6 +7,8 @@ import { ShoppingBag, Flame, Check, Sparkles, Eye, ArrowUpRight } from 'lucide-r
 import { Product, ProductSize } from '@/data/products';
 import { useCartStore } from '@/store/useCartStore';
 import { formatPrice } from '@/lib/utils';
+import { discountPercent } from '@/lib/pricing';
+import { useLiveProduct } from '@/store/useStockStore';
 import { TiltCard } from './TiltCard';
 
 interface ProductCardProps {
@@ -14,7 +16,9 @@ interface ProductCardProps {
   onQuickView?: (product: Product) => void;
 }
 
-export function ProductCard({ product, onQuickView }: ProductCardProps) {
+export function ProductCard({ product: baseProduct, onQuickView }: ProductCardProps) {
+  const product = useLiveProduct(baseProduct);
+  const salePct = discountPercent(product.price, product.originalPrice);
   const [selectedSize, setSelectedSize] = useState<ProductSize>(product.sizes[0] || 'M');
   const [isAdded, setIsAdded] = useState(false);
   const [imageHovered, setImageHovered] = useState(false);
@@ -72,12 +76,12 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           {/* Top Badges: Sale 15% OFF, Drop Edition, GSM */}
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
             <div className="flex flex-wrap items-center gap-1.5">
-              {product.isOnSale && (
+              {salePct > 0 && (
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-crimson text-white shadow-neon-crimson flex items-center gap-1 animate-pulse">
-                  SALE 15% OFF
+                  SALE {salePct}% OFF
                 </span>
               )}
-              {product.isNewRelease && !product.isOnSale && (
+              {product.isNewRelease && salePct === 0 && (
                 <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-crimson text-white shadow-neon-crimson flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5" />
                   NEW DROP
@@ -101,7 +105,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           )}
 
           {/* Hover Quick Action Overlay */}
-          <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 bg-obsidian/40 backdrop-blur-[2px] p-4 pointer-events-none">
+          <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 bg-obsidian/40 backdrop-blur-[2px] p-4 pointer-events-none">
             {onQuickView && (
               <button
                 type="button"
@@ -109,7 +113,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
                   e.stopPropagation();
                   onQuickView(product);
                 }}
-                className="pointer-events-auto px-3 py-2 bg-obsidian/90 hover:bg-crimson border border-border hover:border-crimson text-cyber-white font-mono text-[11px] font-bold flex items-center gap-1.5 shadow-neon-crimson transition-all"
+                className="pointer-events-auto relative z-30 px-3 py-2 bg-obsidian/90 hover:bg-crimson border border-border hover:border-crimson text-cyber-white font-mono text-[11px] font-bold flex items-center gap-1.5 shadow-neon-crimson transition-all"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>QUICK VIEW</span>
@@ -118,7 +122,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
 
             <Link
               href={`/product/${product.id}`}
-              className="pointer-events-auto px-3 py-2 bg-crimson hover:bg-crimson-glow text-white font-mono text-[11px] font-bold flex items-center gap-1 shadow-neon-crimson transition-all"
+              className="pointer-events-auto relative z-30 px-3 py-2 bg-crimson hover:bg-crimson-glow text-white font-mono text-[11px] font-bold flex items-center gap-1 shadow-neon-crimson transition-all"
             >
               <span>DETAILS</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -169,7 +173,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-[10px] font-mono text-cyber-muted">
               <span>SIZE</span>
-              <span className="text-cyber-gray">FIT: OVERSIZED</span>
+              <span className="text-cyber-gray">FIT: {product.fit.split(' ')[0].toUpperCase()}</span>
             </div>
 
             <div className="grid grid-cols-4 gap-1.5">

@@ -3,67 +3,105 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { 
-  X, 
-  Trash2, 
-  Plus, 
-  Minus, 
-  ArrowRight, 
-  ShoppingBag, 
-  ShieldCheck, 
-  Truck, 
-  Tag, 
-  Check, 
-  Sparkles,
+import {
+  X,
+  Trash2,
+  Plus,
+  Minus,
+  ArrowRight,
+  ArrowLeft,
+  ShoppingBag,
+  ShieldCheck,
+  Truck,
+  Tag,
+  Check,
   Lock,
-  PackageCheck
+  PackageCheck,
+  MessageCircle,
 } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
+import { useStockStore } from '@/store/useStockStore';
 import { formatPrice } from '@/lib/utils';
+import {
+  COUNTRIES,
+  FREE_SHIPPING_THRESHOLD,
+  PROMO_CODES,
+  computeTotals,
+} from '@/lib/pricing';
 import { ZenjiLogo } from '@/components/ZenjiLogo';
+
+interface PlacedOrder {
+  orderNumber: string;
+  total: number;
+  email: string;
+  from: string;
+  to: string;
+  windowLabel: string;
+}
+
+const EMPTY_FORM = {
+  customerName: '',
+  email: '',
+  phone: '',
+  country: 'Bangladesh',
+  city: '',
+  address: '',
+  postalCode: '',
+};
+
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const inputCls =
+  'w-full px-3 py-2 bg-charcoal border border-border text-xs font-mono text-cyber-white placeholder-cyber-muted focus:outline-none focus:border-crimson transition-all';
 
 export function CartDrawer() {
   const [mounted, setMounted] = useState(false);
   const [promoCode, setPromoCode] = useState('');
+  const [appliedCode, setAppliedCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoSuccess, setPromoSuccess] = useState(false);
+  const [step, setStep] = useState<'cart' | 'details'>('cart');
+  const [form, setForm] = useState(EMPTY_FORM);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [orderCompleteModal, setOrderCompleteModal] = useState(false);
-  const [orderNumber, setOrderNumber] = useState('');
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
 
   const { items, isOpen, closeCart, removeItem, updateQuantity, getCartTotal, clearCart } = useCartStore();
+  const refreshStock = useStockStore((s) => s.refresh);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Keyboard shortcut ESC to close
+  // Keyboard shortcut ESC to close + lock page scroll while open
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeCart();
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    window.addEventListener('keydown', handleKeyDown);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = prev;
     };
   }, [isOpen, closeCart]);
+
+  // Go back to the bag view whenever the drawer closes or the bag empties
+  useEffect(() => {
+    if (!isOpen || items.length === 0) setStep('cart');
+  }, [isOpen, items.length]);
 
   if (!mounted) return null;
 
   const rawSubtotal = getCartTotal();
-  const discountAmount = rawSubtotal * appliedDiscount;
-  const subtotal = Math.max(0, rawSubtotal - discountAmount);
-
-  // Free shipping gamification calculation ($120 threshold)
-  const freeShippingThreshold = 120;
-  const isFreeShippingUnlocked = rawSubtotal >= freeShippingThreshold;
-  const remainingForFreeShipping = Math.max(0, freeShippingThreshold - rawSubtotal);
-  const shippingProgress = Math.min(100, Math.round((rawSubtotal / freeShippingThreshold) * 100));
+  const totals = computeTotals(rawSubtotal, appliedDiscount);
+  const isFreeShippingUnlocked = totals.freeShipping;
+  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - rawSubtotal);
+  const shippingProgress = Math.min(100, Math.round((rawSubtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,61 +109,93 @@ export function CartDrawer() {
     setPromoSuccess(false);
 
     const cleanCode = promoCode.trim().toUpperCase();
-    if (cleanCode === 'ZENJI10') {
-      setAppliedDiscount(0.10); // 10% off
+    if (cleanCode in PROMO_CODES) {
+      setAppliedDiscount(PROMO_CODES[cleanCode]);
+      setAppliedCode(cleanCode);
       setPromoSuccess(true);
     } else {
+      setAppliedDiscount(0);
+      setAppliedCode('');
       setPromoError('INVALID CIPHER PROTOCOL. TRY "ZENJI10"');
     }
   };
 
   const triggerConfetti = () => {
-    // Cyberpunk themed confetti blast (crimson, gold, cyan, white)
     const count = 200;
     const defaults = {
       origin: { y: 0.6 },
       colors: ['#E11D48', '#F59E0B', '#FAFAFA', '#10B981', '#FF2E63'],
     };
-
-    confetti({
-      ...defaults,
-      particleCount: Math.floor(count * 0.4),
-      spread: 60,
-    });
-    confetti({
-      ...defaults,
-      particleCount: Math.floor(count * 0.3),
-      spread: 100,
-    });
-    confetti({
-      ...defaults,
-      particleCount: Math.floor(count * 0.3),
-      spread: 120,
-      startVelocity: 45,
-    });
+    confetti({ ...defaults, particleCount: Math.floor(count * 0.4), spread: 60 });
+    confetti({ ...defaults, particleCount: Math.floor(count * 0.3), spread: 100 });
+    confetti({ ...defaults, particleCount: Math.floor(count * 0.3), spread: 120, startVelocity: 45 });
   };
 
   const handleProceedToCheckout = () => {
     if (items.length === 0) return;
-    setIsCheckingOut(true);
+    setCheckoutError(null);
+    setStep('details');
+  };
 
-    setTimeout(() => {
-      const generatedOrder = `ZNJ-${Math.floor(100000 + Math.random() * 900000)}`;
-      setOrderNumber(generatedOrder);
-      setIsCheckingOut(false);
-      setOrderCompleteModal(true);
+  const handlePlaceOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (items.length === 0 || isCheckingOut) return;
+    setCheckoutError(null);
+    setIsCheckingOut(true);
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          promoCode: appliedCode,
+          items: items.map((i) => ({ productId: i.product.id, size: i.selectedSize, quantity: i.quantity })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckoutError(data?.error || 'Could not place your order. Please try again.');
+        if (res.status === 409) refreshStock();
+        return;
+      }
+      setPlacedOrder({
+        orderNumber: data.order.orderNumber,
+        total: data.order.totals.total,
+        email: form.email.trim().toLowerCase(),
+        from: data.order.estimatedDelivery.from,
+        to: data.order.estimatedDelivery.to,
+        windowLabel: data.order.estimatedDelivery.label,
+      });
+      clearCart();
+      refreshStock();
       triggerConfetti();
-    }, 1200);
+    } catch {
+      setCheckoutError('Network error. Please check your connection and try again.');
+    } finally {
+      setIsCheckingOut(false);
+    }
   };
 
   const handleFinishOrder = () => {
-    clearCart();
-    setOrderCompleteModal(false);
+    setPlacedOrder(null);
+    setForm(EMPTY_FORM);
+    setStep('cart');
     setAppliedDiscount(0);
+    setAppliedCode('');
     setPromoCode('');
     setPromoSuccess(false);
     closeCart();
   };
+
+  const handleTrackInChat = () => {
+    if (!placedOrder) return;
+    const msg = `Track my order ${placedOrder.orderNumber} ${placedOrder.email}`;
+    handleFinishOrder();
+    window.dispatchEvent(new CustomEvent('zenji:open-chat', { detail: { message: msg } }));
+  };
+
+  const setField = (k: keyof typeof EMPTY_FORM) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
     <>
@@ -149,6 +219,7 @@ export function CartDrawer() {
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+                data-lenis-prevent
                 className="w-screen max-w-md bg-charcoal border-l border-border flex flex-col shadow-2xl pointer-events-auto relative"
               >
                 {/* 1. Header with Live Count and Close Button */}
@@ -157,7 +228,7 @@ export function CartDrawer() {
                     <ZenjiLogo variant="icon" size="md" glow={true} />
                     <div>
                       <h2 className="font-heading font-black text-sm sm:text-base tracking-wider text-cyber-white flex items-center gap-2">
-                        BAG TELEMETRY
+                        {step === 'details' ? 'CHECKOUT' : 'BAG TELEMETRY'}
                         <span className="text-[10px] font-mono px-2 py-0.5 border border-border bg-charcoal text-cyber-gray">
                           {items.reduce((sum, item) => sum + item.quantity, 0)} ITEMS
                         </span>
@@ -196,7 +267,6 @@ export function CartDrawer() {
                     <span className="text-cyber-muted">{shippingProgress}%</span>
                   </div>
 
-                  {/* Dynamic Progress Indicator */}
                   <div className="w-full bg-obsidian h-2 border border-border/50 overflow-hidden relative">
                     <motion.div
                       initial={{ width: 0 }}
@@ -211,16 +281,14 @@ export function CartDrawer() {
                   </div>
                 </div>
 
-                {/* 3. Items List with Motion Stagger */}
+                {/* 3. Items list OR checkout details form */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
                   {items.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center space-y-3 py-16">
                       <div className="w-16 h-16 bg-obsidian border border-border flex items-center justify-center text-cyber-muted">
                         <ShoppingBag className="w-7 h-7" />
                       </div>
-                      <h3 className="font-heading font-black text-cyber-white text-lg">
-                        YOUR BAG IS EMPTY
-                      </h3>
+                      <h3 className="font-heading font-black text-cyber-white text-lg">YOUR BAG IS EMPTY</h3>
                       <p className="font-mono text-xs text-cyber-muted max-w-xs leading-relaxed">
                         No archive pieces added yet. Explore Drop 001 heavyweight garments before allocations close.
                       </p>
@@ -231,6 +299,42 @@ export function CartDrawer() {
                         EXPLORE THE DROP
                       </button>
                     </div>
+                  ) : step === 'details' ? (
+                    <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-3 font-mono">
+                      <button
+                        type="button"
+                        onClick={() => setStep('cart')}
+                        className="flex items-center gap-1.5 text-[11px] text-cyber-muted hover:text-white"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" /> BACK TO BAG
+                      </button>
+                      <p className="text-[11px] text-gold">DELIVERY DETAILS</p>
+
+                      <input required minLength={2} autoComplete="name" value={form.customerName} onChange={setField('customerName')} placeholder="FULL NAME" className={inputCls} />
+                      <input required type="email" autoComplete="email" value={form.email} onChange={setField('email')} placeholder="EMAIL (used to track your order)" className={inputCls} />
+                      <input required type="tel" autoComplete="tel" minLength={7} value={form.phone} onChange={setField('phone')} placeholder="PHONE NUMBER" className={inputCls} />
+                      <select required value={form.country} onChange={setField('country')} className={inputCls} aria-label="Country">
+                        {COUNTRIES.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input required minLength={2} autoComplete="address-level2" value={form.city} onChange={setField('city')} placeholder="CITY" className={inputCls} />
+                        <input autoComplete="postal-code" value={form.postalCode} onChange={setField('postalCode')} placeholder="POSTAL CODE" className={inputCls} />
+                      </div>
+                      <input required minLength={5} autoComplete="street-address" value={form.address} onChange={setField('address')} placeholder="FULL DELIVERY ADDRESS" className={inputCls} />
+
+                      <div className="p-3 bg-obsidian border border-border text-[11px] text-cyber-gray space-y-1">
+                        <p className="text-cyber-white font-bold">PAYMENT: CASH ON DELIVERY</p>
+                        <p>Pay when your parcel arrives. Taxes &amp; duties are already included.</p>
+                      </div>
+
+                      {checkoutError && (
+                        <p role="alert" className="text-[11px] text-crimson border border-crimson/40 bg-crimson/10 p-2.5">
+                          {checkoutError}
+                        </p>
+                      )}
+                    </form>
                   ) : (
                     <AnimatePresence initial={false}>
                       {items.map(({ product, selectedSize, quantity }) => (
@@ -242,7 +346,6 @@ export function CartDrawer() {
                           exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
                           className="p-3.5 bg-obsidian border border-border hover:border-border/80 flex gap-3.5 group transition-all"
                         >
-                          {/* Thumbnail with GSM badge */}
                           <div className="w-20 h-24 bg-charcoal border border-border/60 shrink-0 overflow-hidden relative">
                             <img
                               src={product.images[0]}
@@ -254,7 +357,6 @@ export function CartDrawer() {
                             </div>
                           </div>
 
-                          {/* Item Details */}
                           <div className="flex-1 flex flex-col justify-between">
                             <div>
                               <div className="flex items-start justify-between gap-2">
@@ -271,7 +373,7 @@ export function CartDrawer() {
                               </div>
 
                               <div className="flex items-center gap-2 mt-1">
-                                <span className="font-mono text-[10px] px-1.5 py-0.2 bg-charcoal border border-border text-cyber-light">
+                                <span className="font-mono text-[10px] px-1.5 py-0.5 bg-charcoal border border-border text-cyber-light">
                                   SIZE: <strong>{selectedSize}</strong>
                                 </span>
                                 <span className="font-mono text-[10px] text-cyber-muted">
@@ -280,7 +382,6 @@ export function CartDrawer() {
                               </div>
                             </div>
 
-                            {/* Inline Quantity Controls and Total */}
                             <div className="flex items-center justify-between pt-2">
                               <div className="flex items-center border border-border bg-charcoal">
                                 <button
@@ -295,7 +396,8 @@ export function CartDrawer() {
                                 </span>
                                 <button
                                   onClick={() => updateQuantity(product.id, selectedSize, 1)}
-                                  className="px-2.5 py-1 text-cyber-muted hover:text-white transition-colors"
+                                  disabled={quantity >= product.stockCount}
+                                  className="px-2.5 py-1 text-cyber-muted hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                                   aria-label="Increase quantity"
                                 >
                                   <Plus className="w-3 h-3" />
@@ -316,7 +418,6 @@ export function CartDrawer() {
                 {/* 4. Footer, Promo Code & Checkout Summary */}
                 {items.length > 0 && (
                   <div className="p-4 sm:p-5 border-t border-border bg-obsidian space-y-3.5">
-                    
                     {/* Promo Code Input */}
                     <form onSubmit={handleApplyPromo} className="space-y-1">
                       <div className="flex gap-2">
@@ -341,88 +442,91 @@ export function CartDrawer() {
                       {promoSuccess && (
                         <p className="font-mono text-[10px] text-emerald-400 flex items-center gap-1">
                           <Check className="w-3 h-3" />
-                          PROMO 'ZENJI10' APPLIED: 10% DISCOUNT GRANTED
+                          PROMO '{appliedCode}' APPLIED: {Math.round(appliedDiscount * 100)}% DISCOUNT GRANTED
                         </p>
                       )}
-                      {promoError && (
-                        <p className="font-mono text-[10px] text-crimson">
-                          {promoError}
-                        </p>
-                      )}
+                      {promoError && <p className="font-mono text-[10px] text-crimson">{promoError}</p>}
                     </form>
 
                     {/* Breakdown Summary */}
                     <div className="space-y-1.5 font-mono text-xs pt-1 border-t border-border/60">
                       <div className="flex justify-between text-cyber-muted">
                         <span>SUBTOTAL</span>
-                        <span className="text-cyber-white">{formatPrice(rawSubtotal)}</span>
+                        <span className="text-cyber-white">{formatPrice(totals.subtotal)}</span>
                       </div>
 
                       {appliedDiscount > 0 && (
                         <div className="flex justify-between text-emerald-400">
-                          <span>VIP CIPHER DISCOUNT (10%)</span>
-                          <span>-{formatPrice(discountAmount)}</span>
+                          <span>VIP CIPHER DISCOUNT ({Math.round(appliedDiscount * 100)}%)</span>
+                          <span>-{formatPrice(totals.discount)}</span>
                         </div>
                       )}
 
                       <div className="flex justify-between text-cyber-muted">
-                        <span>ESTIMATED TAX & DUTIES</span>
-                        <span className="text-cyber-white">$0.00 (PRE-PAID)</span>
+                        <span>TAX &amp; DUTIES</span>
+                        <span className="text-cyber-white">INCLUDED</span>
                       </div>
 
                       <div className="flex justify-between text-cyber-muted">
                         <span>DISPATCH TELEMETRY</span>
                         <span className={isFreeShippingUnlocked ? 'text-emerald-400 font-bold' : 'text-cyber-white'}>
-                          {isFreeShippingUnlocked ? 'FREE EXPRESS' : '$15.00'}
+                          {isFreeShippingUnlocked ? 'FREE EXPRESS' : formatPrice(totals.shipping)}
                         </span>
                       </div>
 
                       <div className="pt-2 border-t border-border flex justify-between text-base font-bold text-cyber-white">
                         <span>TOTAL PAYLOAD</span>
-                        <span className="text-crimson font-mono text-lg">
-                          {formatPrice(subtotal + (isFreeShippingUnlocked ? 0 : 15))}
-                        </span>
+                        <span className="text-crimson font-mono text-lg">{formatPrice(totals.total)}</span>
                       </div>
                     </div>
 
                     {/* Checkout Button */}
-                    <button
-                      onClick={handleProceedToCheckout}
-                      disabled={isCheckingOut}
-                      className="w-full py-4 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs sm:text-sm font-bold tracking-wider flex items-center justify-center gap-2 shadow-neon-crimson-lg transition-all duration-300 group disabled:opacity-50"
-                    >
-                      {isCheckingOut ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>ENCRYPTING TRANSACTION...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          <span>PROCEED TO CHECKOUT — {formatPrice(subtotal + (isFreeShippingUnlocked ? 0 : 15))}</span>
-                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                        </>
-                      )}
-                    </button>
+                    {step === 'cart' ? (
+                      <button
+                        onClick={handleProceedToCheckout}
+                        className="w-full py-4 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs sm:text-sm font-bold tracking-wider flex items-center justify-center gap-2 shadow-neon-crimson-lg transition-all duration-300 group"
+                      >
+                        <Lock className="w-4 h-4" />
+                        <span>PROCEED TO CHECKOUT — {formatPrice(totals.total)}</span>
+                        <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        form="checkout-form"
+                        disabled={isCheckingOut}
+                        className="w-full py-4 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs sm:text-sm font-bold tracking-wider flex items-center justify-center gap-2 shadow-neon-crimson-lg transition-all duration-300 group disabled:opacity-50"
+                      >
+                        {isCheckingOut ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>PLACING ORDER...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-4 h-4" />
+                            <span>PLACE ORDER — {formatPrice(totals.total)}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
 
                     <div className="flex items-center justify-center gap-2 text-[10px] font-mono text-cyber-muted">
                       <ShieldCheck className="w-3.5 h-3.5 text-gold" />
-                      <span>256-BIT ENCRYPTED QUANTUM GATEWAY</span>
+                      <span>{step === 'cart' ? '256-BIT ENCRYPTED QUANTUM GATEWAY' : 'PAY ON DELIVERY // NO CARD NEEDED'}</span>
                     </div>
-
                   </div>
                 )}
-
               </motion.div>
             </div>
           </div>
         )}
       </AnimatePresence>
 
-      {/* 5. Simulated Checkout Confirmation Modal with Confetti */}
+      {/* 5. Order Confirmation Modal with Confetti */}
       <AnimatePresence>
-        {orderCompleteModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        {placedOrder && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto flex items-center justify-center p-4" data-lenis-prevent>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -443,7 +547,7 @@ export function CartDrawer() {
                 </div>
 
                 <span className="font-japanese text-xs text-gold font-bold tracking-widest block">
-                  注文完了 // PROTOCOL COMPLETE
+                  注文完了 // ORDER CONFIRMED
                 </span>
 
                 <h3 className="font-heading font-black text-2xl sm:text-3xl text-cyber-white tracking-tight">
@@ -451,32 +555,47 @@ export function CartDrawer() {
                 </h3>
 
                 <p className="font-mono text-xs text-cyber-muted max-w-sm mx-auto">
-                  Your transaction has been written to the Neo-Tokyo dispatch ledger.
+                  Your order has been saved. Keep your order number — you can track it any time with our chat assistant.
                 </p>
               </div>
 
-              {/* Order Manifest */}
               <div className="p-4 bg-obsidian border border-border space-y-2 font-mono text-xs">
                 <div className="flex justify-between text-cyber-muted">
-                  <span>DISPATCH MANIFEST ID:</span>
-                  <span className="text-crimson font-bold">{orderNumber}</span>
+                  <span>ORDER NUMBER:</span>
+                  <span className="text-crimson font-bold">{placedOrder.orderNumber}</span>
                 </div>
                 <div className="flex justify-between text-cyber-muted">
-                  <span>TOTAL AMOUNT PAID:</span>
-                  <span className="text-cyber-white font-bold">{formatPrice(subtotal + (isFreeShippingUnlocked ? 0 : 15))}</span>
+                  <span>TOTAL TO PAY ON DELIVERY:</span>
+                  <span className="text-cyber-white font-bold">{formatPrice(placedOrder.total)}</span>
                 </div>
                 <div className="flex justify-between text-cyber-muted">
-                  <span>ESTIMATED DISPATCH:</span>
+                  <span>DISPATCH:</span>
                   <span className="text-gold">WITHIN 24 HOURS</span>
                 </div>
+                <div className="flex justify-between text-cyber-muted gap-4">
+                  <span>ESTIMATED DELIVERY:</span>
+                  <span className="text-gold text-right">
+                    {fmtDate(placedOrder.from)} – {fmtDate(placedOrder.to)}
+                  </span>
+                </div>
+                <p className="text-[10px] text-cyber-muted pt-1">{placedOrder.windowLabel}</p>
               </div>
 
-              <button
-                onClick={handleFinishOrder}
-                className="w-full py-3.5 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs font-bold tracking-wider shadow-neon-crimson transition-all"
-              >
-                RETURN TO ARCHIVE
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  onClick={handleTrackInChat}
+                  className="py-3.5 bg-obsidian border border-border hover:border-crimson text-cyber-white font-mono text-xs font-bold tracking-wider transition-all flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4 text-crimson" />
+                  TRACK IN CHAT
+                </button>
+                <button
+                  onClick={handleFinishOrder}
+                  className="py-3.5 bg-crimson hover:bg-crimson-glow text-white font-mono text-xs font-bold tracking-wider shadow-neon-crimson transition-all"
+                >
+                  RETURN TO ARCHIVE
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

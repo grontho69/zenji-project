@@ -32,6 +32,11 @@ export function TiltCard({
   // Glare position
   const glareX = useTransform(smoothX, [0, 1], ['0%', '100%']);
   const glareY = useTransform(smoothY, [0, 1], ['0%', '100%']);
+  const glareBackground = useTransform(
+    [glareX, glareY],
+    ([gx, gy]) =>
+      `radial-gradient(circle at ${gx} ${gy}, rgba(225, 29, 72, 0.25) 0%, rgba(245, 158, 11, 0.1) 30%, transparent 70%)`
+  );
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!ref.current) return;
@@ -59,7 +64,7 @@ export function TiltCard({
       style={{
         rotateX,
         rotateY,
-        transformStyle: 'preserve-3d',
+        transformPerspective: 1000,
       }}
       className={`relative will-change-transform ${className}`}
     >
@@ -69,7 +74,7 @@ export function TiltCard({
       {glare && (
         <motion.div
           style={{
-            background: `radial-gradient(circle at ${glareX} ${glareY}, rgba(225, 29, 72, 0.25) 0%, rgba(245, 158, 11, 0.1) 30%, transparent 70%)`,
+            background: glareBackground,
             opacity: isHovered ? 1 : 0,
           }}
           className="pointer-events-none absolute inset-0 transition-opacity duration-300 z-30 mix-blend-screen"

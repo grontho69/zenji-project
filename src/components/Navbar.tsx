@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { PRODUCTS } from '@/data/products';
 import { ShoppingBag, Menu, X, Terminal, Radio } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { ZenjiLogo } from '@/components/ZenjiLogo';
@@ -21,13 +23,18 @@ export function Navbar({ onCategorySelect }: NavbarProps) {
     setMounted(true);
   }, []);
 
+  const pathname = usePathname();
+  const onShop = pathname === '/shop';
+
+  // Hash-only links (e.g. "#catalog") only work on the homepage and silently
+  // did nothing on /shop and product pages. Always use absolute targets.
   const navLinks = [
-    { label: 'SHOP ALL', href: '#catalog', categoryId: 'all', badge: '08' },
-    { label: 'DROP 001', href: '#drop-001', categoryId: 'all', badge: 'LIVE' },
-    { label: 'TEES', href: '#catalog', categoryId: 'tees' },
-    { label: 'HOODIES', href: '#catalog', categoryId: 'hoodies' },
-    { label: 'LOOKBOOK', href: '#lookbook' },
-    { label: 'OUR STORY', href: '#our-story' },
+    { label: 'SHOP ALL', href: onShop ? '/shop' : '/#catalog', categoryId: 'all', badge: String(PRODUCTS.length).padStart(2, '0') },
+    { label: 'DROP 001', href: '/#catalog', categoryId: 'all', badge: 'LIVE' },
+    { label: 'TEES', href: onShop ? '/shop?category=tees' : '/#catalog', categoryId: 'tees' },
+    { label: 'HOODIES', href: onShop ? '/shop?category=hoodies' : '/#catalog', categoryId: 'hoodies' },
+    { label: 'LOOKBOOK', href: '/#lookbook' },
+    { label: 'OUR STORY', href: '/#our-story' },
   ];
 
   const handleNavClick = (categoryId?: string) => {
@@ -70,7 +77,10 @@ export function Navbar({ onCategorySelect }: NavbarProps) {
             <a
               key={link.label}
               href={link.href}
-              onClick={() => handleNavClick(link.categoryId)}
+              onClick={(e) => {
+                if (onShop && link.categoryId && onCategorySelect) e.preventDefault();
+                handleNavClick(link.categoryId);
+              }}
               className="relative px-3 py-2 text-xs lg:text-sm font-mono tracking-wider text-cyber-gray hover:text-cyber-white hover:bg-charcoal/80 border border-transparent hover:border-border transition-all duration-200"
             >
               <span className="flex items-center gap-1.5">
@@ -146,7 +156,10 @@ export function Navbar({ onCategorySelect }: NavbarProps) {
               <a
                 key={link.label}
                 href={link.href}
-                onClick={() => handleNavClick(link.categoryId)}
+                onClick={(e) => {
+                if (onShop && link.categoryId && onCategorySelect) e.preventDefault();
+                handleNavClick(link.categoryId);
+              }}
                 className="flex items-center justify-between px-3 py-2.5 text-sm font-mono text-cyber-light hover:bg-charcoal hover:text-crimson border border-transparent hover:border-border transition-all"
               >
                 <span>{link.label}</span>

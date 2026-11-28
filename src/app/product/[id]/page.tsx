@@ -9,6 +9,8 @@ import { ProductCard } from '@/components/ProductCard';
 import { Footer } from '@/components/Footer';
 import { PRODUCTS, Product, ProductSize } from '@/data/products';
 import { useCartStore } from '@/store/useCartStore';
+import { useLiveProduct } from '@/store/useStockStore';
+import { discountPercent } from '@/lib/pricing';
 import { formatPrice } from '@/lib/utils';
 import { 
   ShoppingBag, 
@@ -32,7 +34,7 @@ export default function ProductDetailPage() {
   const params = useParams();
   const productId = params?.id as string;
 
-  const product = PRODUCTS.find((p) => p.id === productId);
+  const product = useLiveProduct(PRODUCTS.find((p) => p.id === productId));
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<ProductSize>('M');
@@ -182,7 +184,7 @@ export default function ProductDetailPage() {
               {/* Floating Specification Badges */}
               <div className="absolute top-4 left-4 flex flex-col gap-2 pointer-events-none">
                 <span className="font-mono text-xs font-bold px-2.5 py-1 bg-obsidian/90 backdrop-blur-md border border-border text-cyber-white">
-                  {product.dropNumber} // SERIALIZED
+                  {product.dropNumber} {"//"} SERIALIZED
                 </span>
                 <span className="font-mono text-xs font-bold px-2.5 py-1 bg-obsidian/90 backdrop-blur-md border border-border text-gold">
                   {product.gsmWeight} GSM HEAVYWEIGHT
@@ -220,9 +222,9 @@ export default function ProductDetailPage() {
                   <span className="font-mono text-2xl font-bold text-cyber-white">
                     {formatPrice(product.price)}
                   </span>
-                  {product.originalPrice && product.originalPrice > product.price && (
+                  {discountPercent(product.price, product.originalPrice) > 0 && (
                     <span className="font-mono text-base text-cyber-muted line-through">
-                      {formatPrice(product.originalPrice)}
+                      {formatPrice(product.originalPrice ?? 0)}
                     </span>
                   )}
                   <span className="font-mono text-xs text-emerald-400 bg-emerald-950/40 px-2 py-0.5 border border-emerald-800">
@@ -323,7 +325,7 @@ export default function ProductDetailPage() {
                     <Truck className="w-3.5 h-3.5 text-gold" />
                     EXPRESS DISPATCH
                   </span>
-                  <span>//</span>
+                  <span>{'//'}</span>
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-crimson" />
                     CRYPTO-AUTHENTICATED
